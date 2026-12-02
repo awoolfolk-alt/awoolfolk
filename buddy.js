@@ -499,7 +499,11 @@ function flipStep(){
   F.page.w.style.transform='perspective('+(W*1.6)+'px) rotateY('+(-ang)+'deg)';
   F.page.sh.style.opacity=Math.min(1,e*1.4);
   bx=W*Math.cos(ang*Math.PI/180)-90;by=F.ty-Math.sin(e*Math.PI)*90;place(); // he rides the corner
-  if(p>=1&&!F.gone){F.gone=true;store('arrive','1');location.href=F.href}
+  if(p>=1&&!F.gone){F.gone=true;store('arrive','1');
+    // A song is playing on this page: open the next page inside the music shell
+    // so the song keeps going (see the music engine in legend.html).
+    if(window.__music&&window.__music.isActive()){window.__music.openInShell(F.href);unwrapPage();flip=null;mode='idle';emote='idle';ef=0;return {arms:'down'}}
+    location.href=F.href}
   return {arms:'hang',legs:'dangle',eyes:'happy',mouth:'grin'}
 }
 addEventListener('pageshow',e=>{if(e.persisted&&flip){unwrapPage();flip=null;mode='idle';emote='idle';ef=0;B.style.opacity=1;place()}});

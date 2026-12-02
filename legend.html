@@ -204,6 +204,26 @@
     #soundtrack-page .deck-screen iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
     #soundtrack-page .screen-idle { position: absolute; inset: 0; display: grid; place-items: center; padding: 14px; text-align: center;
       font-family: var(--pixel); font-size: 9px; line-height: 1.7; color: var(--energy); }
+    /* MUSIC DOCK: the one YouTube player for the whole site.
+       On the Soundtrack page it sits exactly over the deck's screen; anywhere
+       else it shrinks to a corner player so the song keeps going.
+       YouTube requires its player to stay visible (at least 200 x 200). */
+    #music-dock { display: none; position: absolute; z-index: 95; background: #050812; border: 6px solid #2a2a2e; border-radius: 10px; overflow: hidden; }
+    #music-dock.in-deck, #music-dock.mini { display: block; }
+    #music-dock.mini { position: fixed; left: 12px; bottom: 136px; width: 260px; border-color: var(--gold); box-shadow: 4px 4px 0 #000; }
+    #music-dock .dock-video { position: relative; width: 100%; height: 100%; }
+    #music-dock.mini .dock-video { height: 200px; }
+    #music-dock iframe { display: block; width: 100%; height: 100%; border: 0; }
+    #music-dock .screen-idle { position: absolute; inset: 0; display: grid; place-items: center; padding: 14px; text-align: center; margin: 0;
+      font-family: var(--pixel); font-size: 9px; line-height: 1.7; color: var(--energy); background: #050812; }
+    #music-dock .dock-bar { display: none; }
+    #music-dock.mini .dock-bar { display: flex; gap: 6px; align-items: center; padding: 6px 8px; background: #131f3f; font-family: var(--pixel); font-size: 8px; color: var(--text); }
+    #music-dock .dock-bar .t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    #music-dock .dock-bar button { font: inherit; color: var(--text); background: var(--panel); border: 2px solid var(--line); padding: 6px 8px; cursor: pointer; }
+    #music-dock .dock-bar button:hover, #music-dock .dock-bar button:focus-visible { border-color: var(--gold); outline: none; }
+    /* SHELL: other pages open inside this frame while music plays, so the song never stops. */
+    #music-shell { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 90; background: var(--night); }
+    body.shell-mode > *:not(#music-dock):not(#music-shell) { display: none !important; }
     #soundtrack-page .record.opening .vinyl { transform: translateX(45%) rotate(60deg); }
     #soundtrack-page .record.taken .vinyl { visibility: hidden; }
     #soundtrack-page .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
@@ -423,7 +443,7 @@
         <div class="power" aria-hidden="true"></div>
       </div>
       <div class="now" aria-live="polite">
-        <div class="deck-screen" id="deck-screen"><div id="yt-player"></div><p class="screen-idle" id="screen-idle">Pick a record from the crate. My buddy will put it on.</p></div>
+        <div class="deck-screen" id="deck-screen" aria-hidden="true"></div>
         <p class="tag">NOW SPINNING</p>
         <h2 id="now-title"></h2>
         <p class="artist" id="now-artist"></p>
@@ -599,6 +619,8 @@ function syncPageView() {
 document.querySelector(".world-map").addEventListener("click", event => {
   const link = event.target.closest("a");
   if (!link) return;
+  // Links to OTHER pages (Leadership, Projects…) are real page changes: let them go.
+  if (link.pathname !== location.pathname) return;
   if (link.hash === "#soundtrack" || document.body.classList.contains("soundtrack-mode")) {
     event.preventDefault();
     history.pushState(null, "", link.hash);
@@ -819,14 +841,44 @@ function startObservers() {
    ================================================================== */
 
 (function initSoundtrack() {
-  // The crate. "listen" is the official YouTube upload; the sleeve art is that
-  // video's thumbnail. Clean versions only: songs marked explicit are left out.
-  // To add a record, copy one { ... } line and change it.
+  // The crate. Every song is the official YouTube upload, not marked explicit,
+  // and tested to play on this site. To add one, copy a line and change it.
   const yt = id => ({ listen: "https://www.youtube.com/watch?v=" + id, cover: "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg" });
+  const song = (title, artist, year, id) => ({ title, artist, year, favorite: "", note: "", ...yt(id) });
   const records = [
-    { title: "touch myself", artist: "kwn", year: "", favorite: "", note: "", ...yt("LJG2R8vMQqY"), colors: ["#e8b64a", "#3a1f12"] },
-    { title: "Love Me", artist: "M A Z A L", year: "", favorite: "", note: "", ...yt("w99bfQqMeXU"), colors: ["#5ad1ff", "#1f3466"] },
-    { title: "Every Little Thing I Do", artist: "Soul For Real", year: "1995", favorite: "", note: "", ...yt("6ihhJCPYHuk"), colors: ["#b48cff", "#2a1a52"] }
+    song("touch myself", "kwn", "", "LJG2R8vMQqY"),
+    song("Love Me", "M A Z A L", "", "w99bfQqMeXU"),
+    song("Every Little Thing I Do", "Soul For Real", "1995", "6ihhJCPYHuk"),
+    // 90s R&B
+    song("Motownphilly", "Boyz II Men", "1991", "Rciee-oQLoI"),
+    song("Real Love", "Mary J. Blige", "1992", "OSmGu5LBs7E"),
+    song("Weak", "SWV", "1993", "976b8TPPFJU"),
+    song("This Is How We Do It", "Montell Jordan", "1995", "0hiUuL5uTKc"),
+    song("Waterfalls", "TLC", "1995", "8WEtxJ4-sh4"),
+    song("Un-Break My Heart", "Toni Braxton", "1996", "p2Rch6WvPJE"),
+    song("Next Lifetime", "Erykah Badu", "1997", "07uSAIcXFmg"),
+    song("The Boy Is Mine", "Brandy & Monica", "1998", "qSIOp_K5GMw"),
+    song("Back at One", "Brian McKnight", "1999", "rXPfovXw2tw"),
+    // Rap
+    song("Can I Kick It?", "A Tribe Called Quest", "1990", "O3pyCGnZzYA"),
+    song("Tennessee", "Arrested Development", "1992", "6VCdJyOAQYM"),
+    song("People Everyday", "Arrested Development", "1992", "yjk02bR4XGk"),
+    song("Rebirth of Slick (Cool Like Dat)", "Digable Planets", "1993", "cM4kqL13jGM"),
+    song("Where Is the Love?", "Black Eyed Peas", "2003", "WpYeekQkAdc"),
+    // Early-2000s R&B
+    song("Say My Name", "Destiny's Child", "2000", "sQgd6MccwZc"),
+    song("Love", "Musiq Soulchild", "2000", "OIKC2ggCed4"),
+    song("Let's Get Married", "Jagged Edge", "2000", "9XwPCVvMcuE"),
+    song("A Long Walk", "Jill Scott", "2000", "5SK48Bk_RnI"),
+    song("Gettin' in the Way", "Jill Scott", "2000", "OiR6sU1igKM"),
+    song("He Loves Me (Lyzel in E Flat)", "Jill Scott", "2000", "pBYV4bMlg7g"),
+    song("Golden", "Jill Scott", "2004", "4QCXr79Rkcw"),
+    song("Fallin'", "Alicia Keys", "2001", "Urdlvw0SSEc"),
+    song("Video", "India.Arie", "2001", "Mq86e4Fhja0"),
+    song("Brown Skin", "India.Arie", "2001", "12kMTnObZcM"),
+    song("Strength, Courage & Wisdom", "India.Arie", "2001", "NsC1vA5Gcr8"),
+    song("Little Things", "India.Arie", "2002", "4xZPMlCkDY8"),
+    song("Ready for Love", "India.Arie", "2002", "mxkMlS2nuU8")
   ];
   const $ = selector => document.querySelector("#soundtrack-page " + selector);
   const esc = text => String(text ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
@@ -840,12 +892,7 @@ function startObservers() {
   function sleeveArt(record) {
     if (record.cover) return `<img src="${esc(record.cover)}" alt="Cover of ${esc(record.title)} by ${esc(record.artist)}" loading="lazy" />`;
     const [first, second] = colorsFor(record);
-    const number = hash(record.title);
-    const style = number % 3;
-    const background = style === 0 ? `repeating-conic-gradient(from ${number % 90}deg at 30% 70%, ${first} 0 8deg, ${second} 8deg 16deg)` :
-      style === 1 ? `repeating-linear-gradient(${number % 180}deg, ${first} 0 14px, ${second} 14px 28px)` :
-        `radial-gradient(circle at 70% 30%, ${first} 0 18%, transparent 19%), radial-gradient(circle at 30% 65%, ${first} 0 28%, ${second} 29% 34%, transparent 35%), ${second}`;
-    return `<div class="art" style="background:${background}"><span class="initials">${esc(initials(record.title))}</span></div>`;
+    return `<div class="art" style="background:linear-gradient(135deg, ${first}, ${second})"><span class="initials">${esc(initials(record.title))}</span></div>`;
   }
   function labelArt(record) {
     const [first, second] = colorsFor(record);
@@ -854,77 +901,8 @@ function startObservers() {
 
   let current = 0;
   let playing = false;
+  let busy = false;
 
-  /* ---- REAL MUSIC (embedded, not downloaded) ----
-     Each record can have a YouTube link in "listen" (or "youtube").
-     WHY embed: the song stays on YouTube, so it's free and legal; we only
-     show their player inside the deck's screen. The YouTube IFrame API lets
-     the turntable spin when the song plays and stop when it pauses. */
-  let player = null, ytReady = null, busy = false, pendingId = "";
-  function ytId(url) {
-    const match = String(url || "").match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/);
-    return match ? match[1] : (/^[\w-]{11}$/.test(url || "") ? url : "");
-  }
-  function loadYouTube() {
-    if (ytReady) return ytReady;
-    ytReady = new Promise(resolve => {
-      window.onYouTubeIframeAPIReady = resolve;
-      const tag = document.createElement("script");
-      tag.src = "https://www.youtube.com/iframe_api";
-      document.head.appendChild(tag);
-    });
-    return ytReady;
-  }
-  function idle(text) {
-    const box = $("#screen-idle");
-    box.textContent = text || "";
-    box.style.display = text ? "grid" : "none";
-  }
-  // Loads the current record's song into the deck's screen WITHOUT playing it.
-  // The song starts when the visitor clicks "Drop the Needle".
-  // WHY wait for the click: browsers only let a page start sound right after
-  // the visitor clicks something, so playing on the click always works.
-  function cueCurrent() {
-    const record = records[current];
-    const id = ytId(record.youtube || record.listen);
-    if (!id) { idle("No song linked to this record yet. Add a YouTube link to hear it."); return; }
-    if (location.protocol === "file:") {
-      idle("YouTube won't play from a file opened on your computer. Open the live site (or VS Code Live Server) to hear it.");
-      return;
-    }
-    idle("Loading the record…");
-    loadYouTube().then(() => {
-      // Only one player is ever made. If it's still starting up, remember the song for onReady.
-      if (player) { if (player.cueVideoById) player.cueVideoById(id); else pendingId = id; return; }
-      player = new YT.Player("yt-player", {
-        host: "https://www.youtube-nocookie.com",
-        videoId: id,
-        playerVars: { playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
-        events: {
-          onReady: event => { if (pendingId) { event.target.cueVideoById(pendingId); pendingId = ""; } idle("Ready. Click ▶ Drop the Needle to play."); },
-          onStateChange: event => {
-            if (event.data === YT.PlayerState.PLAYING) { idle(""); setPlaying(true); }
-            if (event.data === YT.PlayerState.PAUSED) setPlaying(false);
-            if (event.data === YT.PlayerState.CUED) idle("Ready. Click ▶ Drop the Needle to play.");
-            if (event.data === YT.PlayerState.ENDED) { setPlaying(false); fetchRecord((current + 1) % records.length); }
-          },
-          onError: event => { setPlaying(false); idle("This song can't play here right now (YouTube error " + event.data + "). Try the Listen ↗ button."); }
-        }
-      });
-    });
-  }
-  // A visitor picked a record: the buddy carries it over, then it plays.
-  async function fetchRecord(index) {
-    if (busy) return;
-    busy = true;
-    if (player && player.pauseVideo) player.pauseVideo();
-    setPlaying(false);
-    const sleeve = $("#crate").querySelector(`.record[data-i="${index}"]`);
-    if (window.buddyCarry && sleeve) await window.buddyCarry(sleeve, $(".platter"), colorsFor(records[index]));
-    selectRecord(index, false);
-    cueCurrent();
-    busy = false;
-  }
   function renderCrate() {
     $("#crate").innerHTML = records.map((record, index) => {
       const label = labelArt(record);
@@ -939,7 +917,7 @@ function startObservers() {
     $("#deck").classList.toggle("playing", on);
     $("#play").textContent = on ? "❚❚ Lift the Needle" : "▶ Drop the Needle";
   }
-  function selectRecord(index, autoplay) {
+  function selectRecord(index) {
     current = index;
     const record = records[index];
     const label = labelArt(record);
@@ -952,25 +930,193 @@ function startObservers() {
     $("#now-fav").innerHTML = record.favorite ? `Favorite track: <b>${esc(record.favorite)}</b>` : "";
     $("#listen").innerHTML = record.listen ? `<a class="music-btn" href="${esc(record.listen)}" target="_blank" rel="noopener">Listen ↗</a>` : "";
     $("#crate").querySelectorAll(".record").forEach(button => button.classList.toggle("active", Number(button.dataset.i) === index));
-    setPlaying(autoplay ?? playing);
   }
-  $("#crate").addEventListener("click", event => {
-    const button = event.target.closest(".record");
-    if (button) fetchRecord(Number(button.dataset.i));
-  });
-  // Drop the Needle = play. Lift the Needle = pause.
-  $("#play").addEventListener("click", () => {
-    if (busy) return;
-    if (!player || !player.playVideo) {             // nothing loaded yet: load it, the next click plays
-      if (!ytId(records[current].youtube || records[current].listen)) { setPlaying(!playing); return; }
-      cueCurrent();
-      return;
+
+  renderCrate();
+  selectRecord(0);
+
+  /* ==================================================================
+     THE MUSIC ENGINE (one player for the whole site)
+     WHY one player: if each page made its own, the song would restart or
+     stop every time the visitor moved around. Instead:
+       • the player lives in #music-dock, outside the page content;
+       • on the Soundtrack page the dock sits over the deck's screen;
+       • anywhere else it becomes a small corner player;
+       • opening another page while a song plays loads that page inside
+         #music-shell (a full-screen frame), so this page, and the song,
+         never unload. The address bar still updates to the real page.
+     The song stops only when it ends or the visitor presses ❚❚ or ✕.
+     A page shown inside the shell (including this one) doesn't make its
+     own player: it uses the engine of the page around it ("host").
+     ================================================================== */
+  const host = (() => { try { return window.parent !== window && window.parent.__music ? window.parent.__music : null; } catch (e) { return null; } })();
+
+  function ytId(url) {
+    const match = String(url || "").match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/);
+    return match ? match[1] : (/^[\w-]{11}$/.test(url || "") ? url : "");
+  }
+
+  if (host) {
+    // ── GUEST MODE: this page is inside the shell; the host plays the music.
+    host.subscribe(state => {
+      if (state.index !== current) selectRecord(state.index);
+      setPlaying(state.playing);
+    }, window);
+    async function fetchRecord(index) {
+      if (busy) return;
+      busy = true;
+      const sleeve = $("#crate").querySelector(`.record[data-i="${index}"]`);
+      host.pause();
+      if (window.buddyCarry && sleeve) await window.buddyCarry(sleeve, $(".platter"), colorsFor(records[index]));
+      selectRecord(index);
+      host.cue(index);
+      busy = false;
     }
-    if (player.getPlayerState() === YT.PlayerState.PLAYING) { player.pauseVideo(); return; }
-    setPlaying(true);
-    idle("");
-    player.playVideo();
-  });
+    $("#crate").addEventListener("click", event => { const button = event.target.closest(".record"); if (button) fetchRecord(Number(button.dataset.i)); });
+    $("#play").addEventListener("click", () => { if (!busy) host.playPause(); });
+    $("#deck-screen").innerHTML = '<p style="display:grid;place-items:center;height:100%;margin:0;padding:14px;text-align:center;font-family:var(--pixel);font-size:9px;line-height:1.7;color:var(--energy)">The song plays in the corner player so it keeps going as you explore.</p>';
+  } else {
+    // ── HOST MODE: this page owns the one player.
+    let player = null, ytReady = null, pendingId = "", started = false, closed = false, shell = null;
+    const listeners = [];
+    const dock = document.createElement("div");
+    dock.id = "music-dock";
+    dock.innerHTML = `<div class="dock-video"><div id="yt-player"></div><p class="screen-idle" id="screen-idle">Pick a record from the crate. My buddy will put it on.</p></div>
+      <div class="dock-bar"><span class="t" id="dock-title"></span><button type="button" id="dock-play" aria-label="Play or pause">❚❚</button><button type="button" id="dock-close" aria-label="Stop the music">✕</button></div>`;
+    document.body.appendChild(dock);
+
+    function idle(text) {
+      const box = document.getElementById("screen-idle");
+      box.textContent = text || "";
+      box.style.display = text ? "grid" : "none";
+    }
+    function loadYouTube() {
+      if (ytReady) return ytReady;
+      ytReady = new Promise(resolve => {
+        window.onYouTubeIframeAPIReady = resolve;
+        const tag = document.createElement("script");
+        tag.src = "https://www.youtube.com/iframe_api";
+        document.head.appendChild(tag);
+      });
+      return ytReady;
+    }
+    function isPlaying() { return Boolean(player && player.getPlayerState && player.getPlayerState() === YT.PlayerState.PLAYING); }
+    function tell() {
+      const state = { index: current, playing };
+      for (let i = listeners.length - 1; i >= 0; i -= 1) {
+        try { if (listeners[i].win.closed) throw 0; listeners[i].fn(state); } catch (e) { listeners.splice(i, 1); }
+      }
+      document.getElementById("dock-title").textContent = `${records[current].title} · ${records[current].artist}`;
+      document.getElementById("dock-play").textContent = playing ? "❚❚" : "▶";
+    }
+    function setState(on) { setPlaying(on); tell(); layoutDock(); }
+
+    // Where should the player sit right now?
+    function layoutDock() {
+      const slot = $("#deck-screen");
+      const onSoundtrack = !shell && document.body.classList.contains("soundtrack-mode") && slot && slot.offsetParent;
+      if (onSoundtrack) {
+        const r = slot.getBoundingClientRect();
+        dock.className = "in-deck";
+        Object.assign(dock.style, { left: r.left + scrollX + "px", top: r.top + scrollY + "px", width: r.width + "px", height: r.height + "px" });
+      } else {
+        dock.className = player && started && !closed ? "mini" : "";
+        Object.assign(dock.style, { left: "", top: "", width: "", height: "" });
+      }
+    }
+    addEventListener("resize", layoutDock);
+    addEventListener("portfolio-viewchange", () => requestAnimationFrame(layoutDock));
+    setInterval(layoutDock, 500); // images loading can move the deck; keep the player lined up
+
+    // Load the current record WITHOUT playing (play happens on a click).
+    function cueCurrent() {
+      const id = ytId(records[current].youtube || records[current].listen);
+      if (!id) { idle("No song linked to this record yet. Add a YouTube link to hear it."); return; }
+      if (location.protocol === "file:") { idle("YouTube won't play from a file opened on your computer. Open the live site (or VS Code Live Server) to hear it."); return; }
+      closed = false;
+      idle("Loading the record…");
+      loadYouTube().then(() => {
+        if (player) { if (player.cueVideoById) player.cueVideoById(id); else pendingId = id; return; }
+        player = new YT.Player("yt-player", {
+          host: "https://www.youtube-nocookie.com",
+          videoId: id,
+          playerVars: { playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
+          events: {
+            onReady: event => { if (pendingId) { event.target.cueVideoById(pendingId); pendingId = ""; } idle("Ready. Click ▶ Drop the Needle to play."); },
+            onStateChange: event => {
+              if (event.data === YT.PlayerState.PLAYING) { started = true; idle(""); setState(true); }
+              if (event.data === YT.PlayerState.PAUSED) setState(false);
+              if (event.data === YT.PlayerState.CUED) { idle("Ready. Click ▶ Drop the Needle to play."); setState(false); }
+              // The whole song played: the music stops (the visitor picks the next one).
+              if (event.data === YT.PlayerState.ENDED) { closed = true; setState(false); idle("That's the end of the record. Pick another from the crate."); }
+            },
+            onError: event => { setState(false); idle("This song can't play here right now (YouTube error " + event.data + "). Try the Listen ↗ button."); }
+          }
+        });
+      });
+    }
+    function play() {
+      if (!player || !player.playVideo) { cueCurrent(); return; }
+      closed = false; idle(""); setPlaying(true); player.playVideo();
+    }
+    function playPause() { if (isPlaying()) player.pauseVideo(); else play(); }
+    function stopMusic() { if (player && player.stopVideo) player.stopVideo(); closed = true; setState(false); }
+    function cue(index) { if (player && player.pauseVideo) player.pauseVideo(); selectRecord(index); setState(false); cueCurrent(); }
+
+    // Open another page inside the shell so this page (and the song) stays alive.
+    function openInShell(href) {
+      if (!shell) {
+        shell = document.createElement("iframe");
+        shell.id = "music-shell";
+        shell.title = "Andre Woolfolk portfolio";
+        document.body.appendChild(shell);
+        document.body.classList.add("shell-mode");
+        shell.addEventListener("load", () => {
+          try { history.replaceState(null, "", shell.contentWindow.location.href); document.title = shell.contentDocument.title; } catch (e) {}
+        });
+      }
+      shell.src = href;
+      layoutDock();
+    }
+    // Leaving this page by a link while music plays? Open it in the shell instead.
+    // (Runs after the buddy's page-turn, which calls openInShell itself.)
+    document.addEventListener("click", event => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest("a[href]");
+      if (!link || link.target === "_blank" || !window.__music.isActive()) return;
+      const url = new URL(link.href, location.href);
+      if (url.origin !== location.origin || url.pathname === location.pathname) return;
+      event.preventDefault();
+      openInShell(url.href);
+    });
+
+    // The engine other pages (and the buddy) talk to.
+    window.__music = {
+      isActive: () => Boolean(player && started && !closed),
+      subscribe: (fn, win) => { listeners.push({ fn, win }); fn({ index: current, playing }); },
+      cue, play, playPause, pause: () => { if (isPlaying()) player.pauseVideo(); },
+      openInShell
+    };
+
+    async function fetchRecord(index) {
+      if (busy) return;
+      busy = true;
+      if (player && player.pauseVideo) player.pauseVideo();
+      setState(false);
+      const sleeve = $("#crate").querySelector(`.record[data-i="${index}"]`);
+      if (window.buddyCarry && sleeve) await window.buddyCarry(sleeve, $(".platter"), colorsFor(records[index]));
+      cue(index);
+      busy = false;
+    }
+    $("#crate").addEventListener("click", event => { const button = event.target.closest(".record"); if (button) fetchRecord(Number(button.dataset.i)); });
+    // Drop the Needle = play. Lift the Needle = pause.
+    $("#play").addEventListener("click", () => { if (!busy) playPause(); });
+    document.getElementById("dock-play").addEventListener("click", playPause);
+    document.getElementById("dock-close").addEventListener("click", stopMusic);
+    // Load the first record as soon as the Soundtrack page is opened.
+    addEventListener("portfolio-viewchange", event => { if (event.detail.soundtrack && !player) cueCurrent(); });
+    if (location.hash === "#soundtrack") cueCurrent();
+  }
 
   if (new URLSearchParams(location.search).has("edit")) document.getElementById("soundtrack-page").classList.add("edit-mode");
   $("#add-form").addEventListener("submit", event => {
@@ -980,7 +1126,7 @@ function startObservers() {
       note: form.note.trim(), cover: form.cover.trim(), listen: form.listen.trim() };
     records.push(record);
     renderCrate();
-    selectRecord(records.length - 1, true);
+    selectRecord(records.length - 1);
     const snippet = $("#snippet");
     snippet.style.display = "block";
     snippet.textContent = "Paste this inside the records list in legend.html (add a comma after the record before it):\n\n" +
@@ -988,11 +1134,6 @@ function startObservers() {
       `    note: ${JSON.stringify(record.note)},\n    cover: ${JSON.stringify(record.cover)}, listen: ${JSON.stringify(record.listen)} }`;
     event.target.reset();
   });
-  renderCrate();
-  selectRecord(0, false);
-  // Load the first record as soon as the Soundtrack page is opened.
-  addEventListener("portfolio-viewchange", event => { if (event.detail.soundtrack && !player) cueCurrent(); });
-  if (location.hash === "#soundtrack") cueCurrent();
 })();
 
 
