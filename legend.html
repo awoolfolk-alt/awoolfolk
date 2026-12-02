@@ -204,26 +204,14 @@
     #soundtrack-page .deck-screen iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
     #soundtrack-page .screen-idle { position: absolute; inset: 0; display: grid; place-items: center; padding: 14px; text-align: center;
       font-family: var(--pixel); font-size: 9px; line-height: 1.7; color: var(--energy); }
-    /* MUSIC DOCK: the one YouTube player for the whole site.
-       On the Soundtrack page it sits exactly over the deck's screen; anywhere
-       else it shrinks to a corner player so the song keeps going.
-       YouTube requires its player to stay visible (at least 200 x 200). */
+    /* The deck's YouTube player. It sits exactly over the deck's screen on the
+       Soundtrack page. YouTube requires its player to stay visible (at least 200 x 200). */
     #music-dock { display: none; position: absolute; z-index: 95; background: #050812; border: 6px solid #2a2a2e; border-radius: 10px; overflow: hidden; }
-    #music-dock.in-deck, #music-dock.mini { display: block; }
-    #music-dock.mini { position: fixed; right: 12px; bottom: 84px; width: 260px; border-color: var(--gold); box-shadow: 4px 4px 0 #000; }
+    #music-dock.in-deck { display: block; }
     #music-dock .dock-video { position: relative; width: 100%; height: 100%; }
-    #music-dock.mini .dock-video { height: 200px; }
     #music-dock iframe { display: block; width: 100%; height: 100%; border: 0; }
     #music-dock .screen-idle { position: absolute; inset: 0; display: grid; place-items: center; padding: 14px; text-align: center; margin: 0;
       font-family: var(--pixel); font-size: 9px; line-height: 1.7; color: var(--energy); background: #050812; }
-    #music-dock .dock-bar { display: none; }
-    #music-dock.mini .dock-bar { display: flex; gap: 6px; align-items: center; padding: 6px 8px; background: #131f3f; font-family: var(--pixel); font-size: 8px; color: var(--text); }
-    #music-dock .dock-bar .t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    #music-dock .dock-bar button { font: inherit; color: var(--text); background: var(--panel); border: 2px solid var(--line); padding: 6px 8px; cursor: pointer; }
-    #music-dock .dock-bar button:hover, #music-dock .dock-bar button:focus-visible { border-color: var(--gold); outline: none; }
-    /* SHELL: other pages open inside this frame while music plays, so the song never stops. */
-    #music-shell { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 90; background: var(--night); }
-    body.shell-mode > *:not(#music-dock):not(#music-shell) { display: none !important; }
     #soundtrack-page .record.opening .vinyl { transform: translateX(45%) rotate(60deg); }
     #soundtrack-page .record.taken .vinyl { visibility: hidden; }
     #soundtrack-page .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
@@ -936,53 +924,21 @@ function startObservers() {
   selectRecord(0);
 
   /* ==================================================================
-     THE MUSIC ENGINE (one player for the whole site)
-     WHY one player: if each page made its own, the song would restart or
-     stop every time the visitor moved around. Instead:
-       • the player lives in #music-dock, outside the page content;
-       • on the Soundtrack page the dock sits over the deck's screen;
-       • anywhere else it becomes a small corner player;
-       • opening another page while a song plays loads that page inside
-         #music-shell (a full-screen frame), so this page, and the song,
-         never unload. The address bar still updates to the real page.
-     The song stops only when it ends or the visitor presses ❚❚ or ✕.
-     A page shown inside the shell (including this one) doesn't make its
-     own player: it uses the engine of the page around it ("host").
+     THE MUSIC PLAYER
+     The YouTube player sits in the deck's screen on the Soundtrack page
+     only. Leaving the Soundtrack pauses the song, so nothing follows the
+     visitor around the rest of the portfolio.
      ================================================================== */
-  const host = (() => { try { return window.parent !== window && window.parent.__music ? window.parent.__music : null; } catch (e) { return null; } })();
-
   function ytId(url) {
     const match = String(url || "").match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/);
     return match ? match[1] : (/^[\w-]{11}$/.test(url || "") ? url : "");
   }
 
-  if (host) {
-    // ── GUEST MODE: this page is inside the shell; the host plays the music.
-    host.subscribe(state => {
-      if (state.index !== current) selectRecord(state.index);
-      setPlaying(state.playing);
-    }, window);
-    async function fetchRecord(index) {
-      if (busy) return;
-      busy = true;
-      const sleeve = $("#crate").querySelector(`.record[data-i="${index}"]`);
-      host.pause();
-      if (window.buddyCarry && sleeve) await window.buddyCarry(sleeve, $(".platter"), colorsFor(records[index]));
-      selectRecord(index);
-      host.cue(index);
-      busy = false;
-    }
-    $("#crate").addEventListener("click", event => { const button = event.target.closest(".record"); if (button) fetchRecord(Number(button.dataset.i)); });
-    $("#play").addEventListener("click", () => { if (!busy) host.playPause(); });
-    $("#deck-screen").innerHTML = '<p style="display:grid;place-items:center;height:100%;margin:0;padding:14px;text-align:center;font-family:var(--pixel);font-size:9px;line-height:1.7;color:var(--energy)">The song plays in the corner player so it keeps going as you explore.</p>';
-  } else {
-    // ── HOST MODE: this page owns the one player.
-    let player = null, ytReady = null, pendingId = "", started = false, closed = false, shell = null;
-    const listeners = [];
+  {
+    let player = null, ytReady = null, pendingId = "";
     const dock = document.createElement("div");
     dock.id = "music-dock";
-    dock.innerHTML = `<div class="dock-video"><div id="yt-player"></div><p class="screen-idle" id="screen-idle">Pick a record from the crate. My buddy will put it on.</p></div>
-      <div class="dock-bar"><span class="t" id="dock-title"></span><button type="button" id="dock-play" aria-label="Play or pause">❚❚</button><button type="button" id="dock-close" aria-label="Stop the music">✕</button></div>`;
+    dock.innerHTML = `<div class="dock-video"><div id="yt-player"></div><p class="screen-idle" id="screen-idle">Pick a record from the crate. My buddy will put it on.</p></div>`;
     document.body.appendChild(dock);
 
     function idle(text) {
@@ -1001,27 +957,20 @@ function startObservers() {
       return ytReady;
     }
     function isPlaying() { return Boolean(player && player.getPlayerState && player.getPlayerState() === YT.PlayerState.PLAYING); }
-    function tell() {
-      const state = { index: current, playing };
-      for (let i = listeners.length - 1; i >= 0; i -= 1) {
-        try { if (listeners[i].win.closed) throw 0; listeners[i].fn(state); } catch (e) { listeners.splice(i, 1); }
-      }
-      document.getElementById("dock-title").textContent = `${records[current].title} · ${records[current].artist}`;
-      document.getElementById("dock-play").textContent = playing ? "❚❚" : "▶";
-    }
-    function setState(on) { setPlaying(on); tell(); layoutDock(); }
+    function setState(on) { setPlaying(on); layoutDock(); }
 
-    // Where should the player sit right now?
+    // The player sits exactly over the deck's screen. Off the Soundtrack page it
+    // hides, and a playing song is paused.
     function layoutDock() {
       const slot = $("#deck-screen");
-      const onSoundtrack = !shell && document.body.classList.contains("soundtrack-mode") && slot && slot.offsetParent;
+      const onSoundtrack = document.body.classList.contains("soundtrack-mode") && slot && slot.offsetParent;
       if (onSoundtrack) {
         const r = slot.getBoundingClientRect();
         dock.className = "in-deck";
         Object.assign(dock.style, { left: r.left + scrollX + "px", top: r.top + scrollY + "px", width: r.width + "px", height: r.height + "px" });
       } else {
-        dock.className = player && started && !closed ? "mini" : "";
-        Object.assign(dock.style, { left: "", top: "", width: "", height: "" });
+        if (isPlaying()) player.pauseVideo();
+        dock.className = "";
       }
     }
     addEventListener("resize", layoutDock);
@@ -1033,7 +982,6 @@ function startObservers() {
       const id = ytId(records[current].youtube || records[current].listen);
       if (!id) { idle("No song linked to this record yet. Add a YouTube link to hear it."); return; }
       if (location.protocol === "file:") { idle("YouTube won't play from a file opened on your computer. Open the live site (or VS Code Live Server) to hear it."); return; }
-      closed = false;
       idle("Loading the record…");
       loadYouTube().then(() => {
         if (player) { if (player.cueVideoById) player.cueVideoById(id); else pendingId = id; return; }
@@ -1044,11 +992,11 @@ function startObservers() {
           events: {
             onReady: event => { if (pendingId) { event.target.cueVideoById(pendingId); pendingId = ""; } idle("Ready. Click ▶ Drop the Needle to play."); },
             onStateChange: event => {
-              if (event.data === YT.PlayerState.PLAYING) { started = true; idle(""); setState(true); }
+              if (event.data === YT.PlayerState.PLAYING) { idle(""); setState(true); }
               if (event.data === YT.PlayerState.PAUSED) setState(false);
               if (event.data === YT.PlayerState.CUED) { idle("Ready. Click ▶ Drop the Needle to play."); setState(false); }
               // The whole song played: the music stops (the visitor picks the next one).
-              if (event.data === YT.PlayerState.ENDED) { closed = true; setState(false); idle("That's the end of the record. Pick another from the crate."); }
+              if (event.data === YT.PlayerState.ENDED) { setState(false); idle("That's the end of the record. Pick another from the crate."); }
             },
             onError: event => { setState(false); idle("This song can't play here right now (YouTube error " + event.data + "). Try the Listen ↗ button."); }
           }
@@ -1057,46 +1005,10 @@ function startObservers() {
     }
     function play() {
       if (!player || !player.playVideo) { cueCurrent(); return; }
-      closed = false; idle(""); setPlaying(true); player.playVideo();
+      idle(""); setPlaying(true); player.playVideo();
     }
     function playPause() { if (isPlaying()) player.pauseVideo(); else play(); }
-    function stopMusic() { if (player && player.stopVideo) player.stopVideo(); closed = true; setState(false); }
     function cue(index) { if (player && player.pauseVideo) player.pauseVideo(); selectRecord(index); setState(false); cueCurrent(); }
-
-    // Open another page inside the shell so this page (and the song) stays alive.
-    function openInShell(href) {
-      if (!shell) {
-        shell = document.createElement("iframe");
-        shell.id = "music-shell";
-        shell.title = "Andre Woolfolk portfolio";
-        document.body.appendChild(shell);
-        document.body.classList.add("shell-mode");
-        shell.addEventListener("load", () => {
-          try { history.replaceState(null, "", shell.contentWindow.location.href); document.title = shell.contentDocument.title; } catch (e) {}
-        });
-      }
-      shell.src = href;
-      layoutDock();
-    }
-    // Leaving this page by a link while music plays? Open it in the shell instead.
-    // (Runs after the buddy's page-turn, which calls openInShell itself.)
-    document.addEventListener("click", event => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const link = event.target.closest("a[href]");
-      if (!link || link.target === "_blank" || !window.__music.isActive()) return;
-      const url = new URL(link.href, location.href);
-      if (url.origin !== location.origin || url.pathname === location.pathname) return;
-      event.preventDefault();
-      openInShell(url.href);
-    });
-
-    // The engine other pages (and the buddy) talk to.
-    window.__music = {
-      isActive: () => Boolean(player && started && !closed),
-      subscribe: (fn, win) => { listeners.push({ fn, win }); fn({ index: current, playing }); },
-      cue, play, playPause, pause: () => { if (isPlaying()) player.pauseVideo(); },
-      openInShell
-    };
 
     async function fetchRecord(index) {
       if (busy) return;
@@ -1111,8 +1023,6 @@ function startObservers() {
     $("#crate").addEventListener("click", event => { const button = event.target.closest(".record"); if (button) fetchRecord(Number(button.dataset.i)); });
     // Drop the Needle = play. Lift the Needle = pause.
     $("#play").addEventListener("click", () => { if (!busy) playPause(); });
-    document.getElementById("dock-play").addEventListener("click", playPause);
-    document.getElementById("dock-close").addEventListener("click", stopMusic);
     // Load the first record as soon as the Soundtrack page is opened.
     addEventListener("portfolio-viewchange", event => { if (event.detail.soundtrack && !player) cueCurrent(); });
     if (location.hash === "#soundtrack") cueCurrent();
