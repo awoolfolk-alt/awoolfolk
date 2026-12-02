@@ -998,7 +998,16 @@ function startObservers() {
               // The whole song played: the music stops (the visitor picks the next one).
               if (event.data === YT.PlayerState.ENDED) { setState(false); idle("That's the end of the record. Pick another from the crate."); }
             },
-            onError: event => { setState(false); idle("This song can't play here right now (YouTube error " + event.data + "). Try the Listen ↗ button."); }
+            onError: event => {
+              setState(false);
+              // 101/150 = the video's owner blocks it from playing on this website.
+              // Some record labels block test addresses like 127.0.0.1 (Live Server)
+              // but allow the real site, so say that instead of a bare error code.
+              const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+              idle(local && (event.data === 101 || event.data === 150)
+                ? "This record's label blocks playback on test servers. It plays on your live site."
+                : "This song can't play here right now (YouTube error " + event.data + "). Try the Listen ↗ button.");
+            }
           }
         });
       });
