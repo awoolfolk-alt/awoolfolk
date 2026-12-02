@@ -483,6 +483,10 @@
 
 const $ = (sel) => document.querySelector(sel);
 const isDone = (q) => q.text.trim().length > 0;
+// Visitors only see finished quests. A blank quest stays hidden until you write
+// it (the Quest Log still tracks it). Add ?edit to the URL to see every prompt.
+const showAll = new URLSearchParams(location.search).has("edit");
+const shown = q => showAll || isDone(q);
 
 // Turns a link into a button, or a dimmed "soon" button if the URL is empty.
 // Why: the assignment says to test every link. This makes a broken link impossible.
@@ -526,11 +530,11 @@ function renderQuest(q) {
 function renderChapter(ch) {
   const groupsHtml = ch.groups.map(g => `
     ${g.name ? `<h3 class="group-title">${g.name}<small>${g.sub} · complete at least ${g.min}</small></h3>` : ""}
-    <div class="quests">${g.quests.map(renderQuest).join("")}</div>
+    <div class="quests">${g.quests.filter(shown).map(renderQuest).join("")}</div>
   `).join("");
 
   const mainMin = ch.groups.length === 1 ? ch.groups[0].min : 0;
-  const total = ch.groups.reduce((n, g) => n + g.quests.filter(q => !q.bonus).length, 0);
+  const total = ch.groups.reduce((n, g) => n + g.quests.filter(q => !q.bonus && isDone(q)).length, 0);
 
   return `
     <section class="chapter" id="${ch.id}" style="--accent:${ch.accent}" data-label="${ch.tag}" data-region="${ch.region}">
@@ -538,7 +542,7 @@ function renderChapter(ch) {
         <p class="chapter-tag">${ch.tag} · ${ch.section.toUpperCase()}</p>
         <h2>${ch.region}<small>${ch.section}</small></h2>
         <p class="chapter-intro">${ch.intro}</p>
-        ${mainMin ? `<span class="req">Quest requirement: ${mainMin} of ${total}</span>` : ""}
+        ${mainMin ? `<span class="req">Quests cleared: ${total} · requirement ${mainMin}</span>` : ""}
       </div>
       ${ch.boss ? `<div class="boss"><b>${ch.boss.name}</b>${ch.boss.text}</div>` : ""}
       ${groupsHtml}

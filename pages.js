@@ -8,6 +8,10 @@
 const pageId = document.body.dataset.page;
 const tab = TABS.find(t => t.page === pageId);
 const isDone = q => q.text.trim().length > 0;
+// Visitors only see finished quests. A blank quest stays hidden until you write
+// it (the Quest Log still tracks it). Add ?edit to the URL to see every prompt.
+const showAll = new URLSearchParams(location.search).has("edit");
+const shown = q => showAll || isDone(q);
 
 // Tab bar: the current page's tab is marked so visitors know where they are.
 document.getElementById("tabs").innerHTML = TABS.map(t =>
@@ -26,16 +30,16 @@ function quest(q) {
 }
 
 function chapterPage(ch) {
-  const total = ch.groups.reduce((n, g) => n + g.quests.filter(q => !q.bonus).length, 0);
+  const total = ch.groups.reduce((n, g) => n + g.quests.filter(q => !q.bonus && isDone(q)).length, 0);
   const mainMin = ch.groups.length === 1 ? ch.groups[0].min : 0;
   return `<h1>${tab.label}</h1>
     <p class="sub">${ch.region} · ${ch.section}</p>
     <p class="intro">${ch.intro}</p>
-    ${mainMin ? `<p class="req">Requirement: ${mainMin} of ${total}</p>` : ""}
+    ${mainMin ? `<p class="req">Completed ${total} · requirement ${mainMin}</p>` : ""}
     ${ch.boss ? `<div class="boss"><b>${ch.boss.name}</b> ${ch.boss.text}</div>` : ""}
     ${ch.groups.map(g => `
       ${g.name ? `<h2>${g.name}</h2><p class="group-sub">${g.sub} · complete at least ${g.min}</p>` : ""}
-      ${g.quests.map(quest).join("")}`).join("")}`;
+      ${g.quests.filter(shown).map(quest).join("")}`).join("")}`;
 }
 
 // Quest Log: counts finished quests against each section's minimum.
