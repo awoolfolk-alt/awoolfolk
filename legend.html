@@ -860,7 +860,7 @@ function startObservers() {
      WHY embed: the song stays on YouTube, so it's free and legal; we only
      show their player inside the deck's screen. The YouTube IFrame API lets
      the turntable spin when the song plays and stop when it pauses. */
-  let player = null, ytReady = null, busy = false;
+  let player = null, ytReady = null, busy = false, pendingId = "";
   function ytId(url) {
     const match = String(url || "").match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/);
     return match ? match[1] : (/^[\w-]{11}$/.test(url || "") ? url : "");
@@ -880,25 +880,35 @@ function startObservers() {
     box.textContent = text || "";
     box.style.display = text ? "grid" : "none";
   }
-  function playCurrent() {
+  // Loads the current record's song into the deck's screen WITHOUT playing it.
+  // The song starts when the visitor clicks "Drop the Needle".
+  // WHY wait for the click: browsers only let a page start sound right after
+  // the visitor clicks something, so playing on the click always works.
+  function cueCurrent() {
     const record = records[current];
     const id = ytId(record.youtube || record.listen);
-    if (!id) { setPlaying(true); idle("No song linked to this record yet. Add a YouTube link to hear it."); return; }
-    idle("Loading…");
+    if (!id) { idle("No song linked to this record yet. Add a YouTube link to hear it."); return; }
+    if (location.protocol === "file:") {
+      idle("YouTube won't play from a file opened on your computer. Open the live site (or VS Code Live Server) to hear it.");
+      return;
+    }
+    idle("Loading the record…");
     loadYouTube().then(() => {
-      idle("");
-      if (player && player.loadVideoById) { player.loadVideoById(id); return; }
+      // Only one player is ever made. If it's still starting up, remember the song for onReady.
+      if (player) { if (player.cueVideoById) player.cueVideoById(id); else pendingId = id; return; }
       player = new YT.Player("yt-player", {
         host: "https://www.youtube-nocookie.com",
         videoId: id,
-        playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
+        playerVars: { playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
         events: {
-          onReady: event => event.target.playVideo(),
+          onReady: event => { if (pendingId) { event.target.cueVideoById(pendingId); pendingId = ""; } idle("Ready. Click ▶ Drop the Needle to play."); },
           onStateChange: event => {
-            if (event.data === YT.PlayerState.PLAYING) setPlaying(true);
+            if (event.data === YT.PlayerState.PLAYING) { idle(""); setPlaying(true); }
             if (event.data === YT.PlayerState.PAUSED) setPlaying(false);
+            if (event.data === YT.PlayerState.CUED) idle("Ready. Click ▶ Drop the Needle to play.");
             if (event.data === YT.PlayerState.ENDED) { setPlaying(false); fetchRecord((current + 1) % records.length); }
-          }
+          },
+          onError: event => { setPlaying(false); idle("This song can't play here right now (YouTube error " + event.data + "). Try the Listen ↗ button."); }
         }
       });
     });
@@ -912,7 +922,7 @@ function startObservers() {
     const sleeve = $("#crate").querySelector(`.record[data-i="${index}"]`);
     if (window.buddyCarry && sleeve) await window.buddyCarry(sleeve, $(".platter"), colorsFor(records[index]));
     selectRecord(index, false);
-    playCurrent();
+    cueCurrent();
     busy = false;
   }
   function renderCrate() {
@@ -948,11 +958,18 @@ function startObservers() {
     const button = event.target.closest(".record");
     if (button) fetchRecord(Number(button.dataset.i));
   });
+  // Drop the Needle = play. Lift the Needle = pause.
   $("#play").addEventListener("click", () => {
-    const hasSong = ytId(records[current].youtube || records[current].listen);
-    if (!hasSong) { if (!playing) playCurrent(); else setPlaying(false); return; }
-    if (!player || !player.getPlayerState) { playCurrent(); return; }
-    if (player.getPlayerState() === YT.PlayerState.PLAYING) player.pauseVideo(); else player.playVideo();
+    if (busy) return;
+    if (!player || !player.playVideo) {             // nothing loaded yet: load it, the next click plays
+      if (!ytId(records[current].youtube || records[current].listen)) { setPlaying(!playing); return; }
+      cueCurrent();
+      return;
+    }
+    if (player.getPlayerState() === YT.PlayerState.PLAYING) { player.pauseVideo(); return; }
+    setPlaying(true);
+    idle("");
+    player.playVideo();
   });
 
   if (new URLSearchParams(location.search).has("edit")) document.getElementById("soundtrack-page").classList.add("edit-mode");
@@ -973,6 +990,9 @@ function startObservers() {
   });
   renderCrate();
   selectRecord(0, false);
+  // Load the first record as soon as the Soundtrack page is opened.
+  addEventListener("portfolio-viewchange", event => { if (event.detail.soundtrack && !player) cueCurrent(); });
+  if (location.hash === "#soundtrack") cueCurrent();
 })();
 
 
