@@ -846,10 +846,10 @@ function startObservers() {
     song("Un-Break My Heart", "Toni Braxton", "1996", "p2Rch6WvPJE"),
     song("Next Lifetime", "Erykah Badu", "1997", "07uSAIcXFmg"),
     song("The Boy Is Mine", "Brandy & Monica", "1998", "qSIOp_K5GMw"),
-    song("Back at One", "Brian McKnight", "1999", "rXPfovXw2tw"),
+    song("I Wanna Know", "Joe", "2000", "dJ8VjyPw0qY"),
     // Rap
     song("Can I Kick It?", "A Tribe Called Quest", "1990", "O3pyCGnZzYA"),
-    song("Tennessee", "Arrested Development", "1992", "6VCdJyOAQYM"),
+    song("Summertime", "DJ Jazzy Jeff & The Fresh Prince", "1991", "Kr0tTbTbmVA"),
     song("People Everyday", "Arrested Development", "1992", "yjk02bR4XGk"),
     song("Rebirth of Slick (Cool Like Dat)", "Digable Planets", "1993", "cM4kqL13jGM"),
     song("Where Is the Love?", "Black Eyed Peas", "2003", "WpYeekQkAdc"),
@@ -935,7 +935,7 @@ function startObservers() {
   }
 
   {
-    let player = null, ytReady = null, pendingId = "";
+    let player = null, ytReady = null, pendingId = "", pendingAuto = false;
     const dock = document.createElement("div");
     dock.id = "music-dock";
     dock.innerHTML = `<div class="dock-video"><div id="yt-player"></div><p class="screen-idle" id="screen-idle">Pick a record from the crate. My buddy will put it on.</p></div>`;
@@ -978,27 +978,40 @@ function startObservers() {
     setInterval(layoutDock, 500); // images loading can move the deck; keep the player lined up
 
     // Load the current record WITHOUT playing (play happens on a click).
-    function cueCurrent() {
+    function cueCurrent(autoplay) {
       const id = ytId(records[current].youtube || records[current].listen);
       if (!id) { idle("No song linked to this record yet. Add a YouTube link to hear it."); return; }
       if (location.protocol === "file:") { idle("YouTube won't play from a file opened on your computer. Open the live site (or VS Code Live Server) to hear it."); return; }
       idle("Loading the record…");
       loadYouTube().then(() => {
-        if (player) { if (player.cueVideoById) player.cueVideoById(id); else pendingId = id; return; }
+        if (player && player.loadVideoById && autoplay) { idle(""); setPlaying(true); player.loadVideoById(id); watchAutoplay(); return; }
+        if (player) { if (player.cueVideoById) player.cueVideoById(id); else { pendingId = id; pendingAuto = Boolean(autoplay); } return; }
+        pendingAuto = Boolean(autoplay);
         player = new YT.Player("yt-player", {
           host: "https://www.youtube-nocookie.com",
           videoId: id,
           playerVars: { playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
           events: {
-            onReady: event => { if (pendingId) { event.target.cueVideoById(pendingId); pendingId = ""; } idle("Ready. Click ▶ Drop the Needle to play."); },
+            onReady: event => {
+              // The player was created with a video already loaded. Only switch
+              // if the visitor picked another record while it was starting up.
+              const id0 = pendingId || ytId(records[current].youtube || records[current].listen);
+              const changed = Boolean(pendingId);
+              pendingId = "";
+              if (pendingAuto) { pendingAuto = false; idle(""); setPlaying(true); event.target.loadVideoById(id0); watchAutoplay(); return; }
+              if (changed) event.target.cueVideoById(id0);
+              idle("Ready. Click ▶ Drop the Needle to play.");
+            },
             onStateChange: event => {
-              if (event.data === YT.PlayerState.PLAYING) { idle(""); setState(true); }
-              if (event.data === YT.PlayerState.PAUSED) setState(false);
+              // Playing or paused means the needle drop resolved one way or the other.
+              if (event.data === YT.PlayerState.PLAYING) { clearTimeout(autoTimer); idle(""); setState(true); }
+              if (event.data === YT.PlayerState.PAUSED) { clearTimeout(autoTimer); setState(false); }
               if (event.data === YT.PlayerState.CUED) { idle("Ready. Click ▶ Drop the Needle to play."); setState(false); }
               // The whole song played: the music stops (the visitor picks the next one).
               if (event.data === YT.PlayerState.ENDED) { setState(false); idle("That's the end of the record. Pick another from the crate."); }
             },
             onError: event => {
+              clearTimeout(autoTimer); // keep the real error on screen
               setState(false);
               // 101/150 = the video's owner blocks it from playing on this website.
               // Some record labels block test addresses like 127.0.0.1 (Live Server)
@@ -1012,21 +1025,45 @@ function startObservers() {
         });
       });
     }
+    // Browsers can refuse to start sound that wasn't clicked directly. If the
+    // buddy's needle drop doesn't actually start the song within a few seconds,
+    // fall back to the button so the visitor is never left waiting.
+    let autoTimer = 0;
+    function watchAutoplay() {
+      clearTimeout(autoTimer);
+      autoTimer = setTimeout(() => {
+        if (!isPlaying()) { setState(false); idle("Click ▶ Drop the Needle to play."); }
+      }, 4000);
+    }
     function play() {
       if (!player || !player.playVideo) { cueCurrent(); return; }
       idle(""); setPlaying(true); player.playVideo();
     }
     function playPause() { if (isPlaying()) player.pauseVideo(); else play(); }
-    function cue(index) { if (player && player.pauseVideo) player.pauseVideo(); selectRecord(index); setState(false); cueCurrent(); }
+    function cue(index, autoplay) { clearTimeout(autoTimer); if (player && player.pauseVideo) player.pauseVideo(); selectRecord(index); setState(false); cueCurrent(autoplay); }
 
+    // Picks 1: the buddy carries the record, the visitor drops the needle.
+    // Picks 2+: the visitor knows the routine, so the buddy also walks to the
+    // tonearm and drops the needle himself; the song starts as he presses it.
+    let picks = 0;
     async function fetchRecord(index) {
       if (busy) return;
       busy = true;
+      picks += 1;
+      const auto = picks >= 2;
+      clearTimeout(autoTimer);
       if (player && player.pauseVideo) player.pauseVideo();
       setState(false);
       const sleeve = $("#crate").querySelector(`.record[data-i="${index}"]`);
-      if (window.buddyCarry && sleeve) await window.buddyCarry(sleeve, $(".platter"), colorsFor(records[index]));
-      cue(index);
+      if (window.buddyCarry && sleeve) {
+        // Safety net: if the buddy gets interrupted, never leave the deck locked.
+        await Promise.race([
+          window.buddyCarry(sleeve, $(".platter"), colorsFor(records[index]), auto ? { needle: $(".tonearm .head") } : undefined),
+          new Promise(resolve => setTimeout(resolve, 15000))
+        ]);
+      }
+      // Only auto-play if the visitor is still on the Soundtrack page.
+      cue(index, auto && document.body.classList.contains("soundtrack-mode"));
       busy = false;
     }
     $("#crate").addEventListener("click", event => { const button = event.target.closest(".record"); if (button) fetchRecord(Number(button.dataset.i)); });

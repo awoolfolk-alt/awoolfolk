@@ -523,20 +523,23 @@ if(store('arrive')){store('arrive','');
    resolves when the record is on the deck, so the page knows when to play.
    Why a promise: the page waits for the animation without needing to know
    how the buddy is drawn. If he can't do it (hidden, busy, reduced motion),
-   it resolves right away and the music still plays. */
+   it resolves right away and the music still plays.
+   Optional 4th argument { needle: element }: after the record is down he
+   walks to the tonearm and drops the needle himself. The promise resolves
+   the moment his hand presses it, so the page starts the song in sync. */
 let carry=null;
 const disc=document.createElement('div');disc.className='bd-disc';document.body.appendChild(disc);
 const centerOf=el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,w:r.width}};
 const putDisc=(x,y,size)=>{disc.style.width=disc.style.height=size+'px';disc.style.left=(x-size/2)+'px';disc.style.top=(y-size/2)+'px'};
 function endCarry(){const C=carry;if(!C)return;disc.style.display='none';C.from.classList.remove('opening','taken');carry=null;C.done()}
-window.buddyCarry=(from,to,colors)=>new Promise(done=>{
+window.buddyCarry=(from,to,colors,opts)=>new Promise(done=>{
   if(!from||!to||reduced||mode==='flip'||mode==='blast'||mode==='entrance'||mode==='waiting'||B.style.opacity==='0'){done();return}
   if(carry)endCarry();
   if(race){race=null;window.journeyRaceX=null}
   if(mode==='chair')chairPop=-1;
   menu.classList.remove('open');B.querySelector('canvas.me').style.transform='';B.style.transform='';
   disc.style.setProperty('--c1',colors&&colors[0]||'#e8b64a');disc.style.setProperty('--c2',colors&&colors[1]||'#1f3466');
-  carry={t:0,phase:'walk',from,to,done};mode='carry';ef=0;poke();say('On it!');
+  carry={t:0,phase:'walk',from,to,done,needle:opts&&opts.needle||null};mode='carry';ef=0;poke();say('On it!');
 });
 function carryStep(){
   const C=carry;C.t++;
@@ -557,10 +560,19 @@ function carryStep(){
     bx+=(tx-bx)*.1;by+=(ty-by)*.1;place();const h=hands();putDisc(h.x,h.y,84);
     if((Math.hypot(tx-bx,ty-by)<8&&C.t>24)||C.t>150){C.phase='place';C.t=0}
     const up=Math.floor(C.t/5)%2;return {arms:'cheer',legs:up?'jump':'stand',y:-up*2,eyes:'happy',mouth:'grin'}}
+  if(C.phase==='needle'){ // walk to the tonearm and press the needle down
+    const n=centerOf(C.needle);const tx=n.x-60,ty=Math.max(-40,Math.min(innerHeight-133,n.y-10));
+    if(C.t<=30){bx+=(tx-bx)*.16;by+=(ty-by)*.16;place();return EMOTES.run.fn(C.t)}
+    if(C.t===31)say('Needle drop!');
+    if(C.t===38){const d=C.done;C.done=()=>{};d()} // his hand hits the needle: the page starts the song now
+    if(C.t>=52){endCarry();mode='emote';emote='cheer';ef=0;say('Now spinning!')}
+    return {arms:'press',eyes:'focus',mouth:'o',y:C.t>37?1:0}}
   // place: lower the record onto the platter, growing to platter size
   const d=centerOf(C.to),h=hands(),p=Math.min(1,C.t/22),e=p*p*(3-2*p);
   putDisc(h.x+(d.x-h.x)*e,h.y+(d.y-h.y)*e,84+(d.w-84)*e);
-  if(p>=1){endCarry();mode='emote';emote='cheer';ef=0;say('Now spinning!')}
+  if(p>=1){
+    if(C.needle&&C.needle.getBoundingClientRect().width){C.phase='needle';C.t=0;return {arms:'thumbs',eyes:'happy',mouth:'grin'}}
+    endCarry();mode='emote';emote='cheer';ef=0;say('Now spinning!')}
   return {arms:'thumbs',eyes:'happy',mouth:'grin'}
 }
 let mx=-1,my=-1;addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY},{passive:true});
