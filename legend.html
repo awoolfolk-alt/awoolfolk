@@ -198,6 +198,14 @@
     #soundtrack-page .now .note { margin-top: 16px; max-width: 560px; }
     #soundtrack-page .now .fav { margin-top: 12px; font-size: 14px; color: var(--muted); }
     #soundtrack-page .now .fav b { color: var(--text); }
+    /* The deck's built-in screen. YouTube requires its player to stay visible (at least 200x200). */
+    #soundtrack-page .deck-screen { position: relative; width: 100%; max-width: 420px; aspect-ratio: 16 / 9; min-height: 200px; margin-bottom: 18px;
+      background: #050812; border: 6px solid #2a2a2e; border-radius: 10px; box-shadow: inset 0 0 18px rgba(90,209,255,.18), 4px 4px 0 #000; overflow: hidden; }
+    #soundtrack-page .deck-screen iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    #soundtrack-page .screen-idle { position: absolute; inset: 0; display: grid; place-items: center; padding: 14px; text-align: center;
+      font-family: var(--pixel); font-size: 9px; line-height: 1.7; color: var(--energy); }
+    #soundtrack-page .record.opening .vinyl { transform: translateX(45%) rotate(60deg); }
+    #soundtrack-page .record.taken .vinyl { visibility: hidden; }
     #soundtrack-page .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
     #soundtrack-page .music-btn { font-family: var(--pixel); font-size: 10px; line-height: 1.4; padding: 12px 14px; color: var(--text); text-decoration: none; background: var(--panel); border: 2px solid var(--line); box-shadow: 4px 4px 0 #000; cursor: pointer; transition: transform 0.12s, border-color 0.12s; }
     #soundtrack-page .music-btn:hover, #soundtrack-page .music-btn:focus-visible { transform: translate(-2px,-2px); border-color: var(--gold); outline: none; }
@@ -415,6 +423,7 @@
         <div class="power" aria-hidden="true"></div>
       </div>
       <div class="now" aria-live="polite">
+        <div class="deck-screen" id="deck-screen"><div id="yt-player"></div><p class="screen-idle" id="screen-idle">Pick a record from the crate. My buddy will put it on.</p></div>
         <p class="tag">NOW SPINNING</p>
         <h2 id="now-title"></h2>
         <p class="artist" id="now-artist"></p>
@@ -842,6 +851,67 @@ function startObservers() {
 
   let current = 0;
   let playing = false;
+
+  /* ---- REAL MUSIC (embedded, not downloaded) ----
+     Each record can have a YouTube link in "listen" (or "youtube").
+     WHY embed: the song stays on YouTube, so it's free and legal; we only
+     show their player inside the deck's screen. The YouTube IFrame API lets
+     the turntable spin when the song plays and stop when it pauses. */
+  let player = null, ytReady = null, busy = false;
+  function ytId(url) {
+    const match = String(url || "").match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/);
+    return match ? match[1] : (/^[\w-]{11}$/.test(url || "") ? url : "");
+  }
+  function loadYouTube() {
+    if (ytReady) return ytReady;
+    ytReady = new Promise(resolve => {
+      window.onYouTubeIframeAPIReady = resolve;
+      const tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(tag);
+    });
+    return ytReady;
+  }
+  function idle(text) {
+    const box = $("#screen-idle");
+    box.textContent = text || "";
+    box.style.display = text ? "grid" : "none";
+  }
+  function playCurrent() {
+    const record = records[current];
+    const id = ytId(record.youtube || record.listen);
+    if (!id) { setPlaying(true); idle("No song linked to this record yet. Add a YouTube link to hear it."); return; }
+    idle("Loading…");
+    loadYouTube().then(() => {
+      idle("");
+      if (player && player.loadVideoById) { player.loadVideoById(id); return; }
+      player = new YT.Player("yt-player", {
+        host: "https://www.youtube-nocookie.com",
+        videoId: id,
+        playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
+        events: {
+          onReady: event => event.target.playVideo(),
+          onStateChange: event => {
+            if (event.data === YT.PlayerState.PLAYING) setPlaying(true);
+            if (event.data === YT.PlayerState.PAUSED) setPlaying(false);
+            if (event.data === YT.PlayerState.ENDED) { setPlaying(false); fetchRecord((current + 1) % records.length); }
+          }
+        }
+      });
+    });
+  }
+  // A visitor picked a record: the buddy carries it over, then it plays.
+  async function fetchRecord(index) {
+    if (busy) return;
+    busy = true;
+    if (player && player.pauseVideo) player.pauseVideo();
+    setPlaying(false);
+    const sleeve = $("#crate").querySelector(`.record[data-i="${index}"]`);
+    if (window.buddyCarry && sleeve) await window.buddyCarry(sleeve, $(".platter"), colorsFor(records[index]));
+    selectRecord(index, false);
+    playCurrent();
+    busy = false;
+  }
   function renderCrate() {
     $("#crate").innerHTML = records.map((record, index) => {
       const label = labelArt(record);
@@ -873,9 +943,14 @@ function startObservers() {
   }
   $("#crate").addEventListener("click", event => {
     const button = event.target.closest(".record");
-    if (button) selectRecord(Number(button.dataset.i), true);
+    if (button) fetchRecord(Number(button.dataset.i));
   });
-  $("#play").addEventListener("click", () => setPlaying(!playing));
+  $("#play").addEventListener("click", () => {
+    const hasSong = ytId(records[current].youtube || records[current].listen);
+    if (!hasSong) { if (!playing) playCurrent(); else setPlaying(false); return; }
+    if (!player || !player.getPlayerState) { playCurrent(); return; }
+    if (player.getPlayerState() === YT.PlayerState.PLAYING) player.pauseVideo(); else player.playVideo();
+  });
 
   if (new URLSearchParams(location.search).has("edit")) document.getElementById("soundtrack-page").classList.add("edit-mode");
   $("#add-form").addEventListener("submit", event => {

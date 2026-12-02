@@ -22,7 +22,8 @@ function store(k, v) { try { if (v === undefined) return sessionStorage.getItem(
 
 // His styles are added from here so pages only need the one script line.
 const style = document.createElement('style');
-style.textContent = `.bd-pagewrap{position:fixed;inset:0;overflow:hidden;z-index:90;transform-origin:0 50%;box-shadow:0 0 50px rgba(0,0,0,.7);will-change:transform}
+style.textContent = `.bd-disc{position:fixed;width:84px;height:84px;border-radius:50%;z-index:101;pointer-events:none;display:none;background:radial-gradient(circle,#0a0a0d 0 5%,var(--c1,#e8b64a) 6% 17%,var(--c2,#1f3466) 18% 30%,transparent 31%),repeating-radial-gradient(circle,#141418 0 2px,#202026 2px 4px);box-shadow:0 0 0 3px #0a0a0d,0 8px 14px rgba(0,0,0,.55)}
+.bd-pagewrap{position:fixed;inset:0;overflow:hidden;z-index:90;transform-origin:0 50%;box-shadow:0 0 50px rgba(0,0,0,.7);will-change:transform}
 .bd-pageshade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.6));opacity:0}
 .bd-pageunder{position:fixed;inset:0;z-index:89;display:grid;place-items:center;font-family:"Press Start 2P",monospace;font-size:clamp(16px,4vw,34px);color:#e8b64a;text-align:center;padding:16px;pointer-events:none}
 .bd-arrive{position:fixed;inset:0;z-index:89;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.6),rgba(0,0,0,0) 65%);transition:opacity .6s}
@@ -380,7 +381,7 @@ function fire(){meter.classList.remove('on');meter.firstChild.style.width='0';if
     if(t>HOLD){const p=(t-HOLD)/FADE;fctx.globalAlpha=(1-p)*.7;fctx.strokeStyle='#9df9ff';fctx.lineWidth=6;fctx.beginPath();fctx.arc(end,oy,30+p*140,0,6.28);fctx.stroke()}
     fctx.globalAlpha=1;if(!reduced&&t<HOLD){const sh=(t%4<2?2:-2);shakeEl.style.transform='translate('+sh+'px,'+(-sh/2)+'px)'}else shakeEl.style.transform='';
     if(t<HOLD+FADE)requestAnimationFrame(beam);else{fctx.clearRect(0,0,fx.width,fx.height);B.querySelector('canvas.me').style.transform='';mode='emote';emote='cheer';ef=0;say('Boom! Keep going!')}})()}
-B.addEventListener('pointerdown',e=>{if(e.target.closest('.bd-menu button'))return;if(mode==='blast'||mode==='race'||mode==='flip')return;poke();if(mode==='chair'){standUp();return}if(mode==='action'){mode='emote';emote='wave';ef=0;say('Back to exploring!');return}drag={sx:e.clientX,sy:e.clientY,ox:bx,oy:by,moved:false,charging:false,fired:false};B.setPointerCapture(e.pointerId);clearTimeout(holdT);holdT=setTimeout(startCharge,300)});
+B.addEventListener('pointerdown',e=>{if(e.target.closest('.bd-menu button'))return;if(mode==='blast'||mode==='race'||mode==='flip'||mode==='carry')return;poke();if(mode==='chair'){standUp();return}if(mode==='action'){mode='emote';emote='wave';ef=0;say('Back to exploring!');return}drag={sx:e.clientX,sy:e.clientY,ox:bx,oy:by,moved:false,charging:false,fired:false};B.setPointerCapture(e.pointerId);clearTimeout(holdT);holdT=setTimeout(startCharge,300)});
 B.addEventListener('pointermove',e=>{if(!drag||drag.fired)return;const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(!drag.moved&&Math.hypot(dx,dy)>5){if(drag.charging){meter.classList.remove('on');drag.charging=false}clearTimeout(holdT);drag.moved=true;B.classList.add('dragging');B.querySelector('canvas.me').style.transform='';menu.classList.remove('open');mode='held';emote='held';B.style.transform='';if(lineEl()&&!store('racehint')){store('racehint','1');say('Drop me on the line to race!')}}
   if(drag.moved){bx=Math.max(-60,Math.min(innerWidth-60,drag.ox+dx));by=Math.max(-60,Math.min(innerHeight-60,drag.oy+dy));place()}});
 B.addEventListener('pointerup',e=>{if(!drag)return;clearTimeout(holdT);const d=drag;drag=null;B.classList.remove('dragging');
@@ -510,6 +511,54 @@ if(store('arrive')){store('arrive','');
   const sw=document.createElement('div');sw.className='bd-arrive';document.body.appendChild(sw);
   requestAnimationFrame(()=>requestAnimationFrame(()=>{sw.style.opacity=0}));setTimeout(()=>sw.remove(),800);
 }
+
+/* ---- CARRY A RECORD: the buddy plays DJ on the Soundtrack page ----
+   legend.html calls window.buddyCarry(sleeve, platter, colors) when a visitor
+   picks a record. He runs to the sleeve, pulls the vinyl out, carries it over
+   his head to the turntable and drops it on the platter. The promise
+   resolves when the record is on the deck, so the page knows when to play.
+   Why a promise: the page waits for the animation without needing to know
+   how the buddy is drawn. If he can't do it (hidden, busy, reduced motion),
+   it resolves right away and the music still plays. */
+let carry=null;
+const disc=document.createElement('div');disc.className='bd-disc';document.body.appendChild(disc);
+const centerOf=el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,w:r.width}};
+const putDisc=(x,y,size)=>{disc.style.width=disc.style.height=size+'px';disc.style.left=(x-size/2)+'px';disc.style.top=(y-size/2)+'px'};
+function endCarry(){const C=carry;if(!C)return;disc.style.display='none';C.from.classList.remove('opening','taken');carry=null;C.done()}
+window.buddyCarry=(from,to,colors)=>new Promise(done=>{
+  if(!from||!to||reduced||mode==='flip'||mode==='blast'||mode==='entrance'||mode==='waiting'||B.style.opacity==='0'){done();return}
+  if(carry)endCarry();
+  if(race){race=null;window.journeyRaceX=null}
+  if(mode==='chair')chairPop=-1;
+  menu.classList.remove('open');B.querySelector('canvas.me').style.transform='';B.style.transform='';
+  disc.style.setProperty('--c1',colors&&colors[0]||'#e8b64a');disc.style.setProperty('--c2',colors&&colors[1]||'#1f3466');
+  carry={t:0,phase:'walk',from,to,done};mode='carry';ef=0;poke();say('On it!');
+});
+function carryStep(){
+  const C=carry;C.t++;
+  const hands=()=>({x:bx+60,y:by+6}); // arms up: the record rides above his head
+  if(C.phase==='walk'){ // run over to the sleeve
+    const s=centerOf(C.from);const tx=s.x-60,ty=Math.min(innerHeight-133,s.y-30);
+    bx+=(tx-bx)*.14;by+=(ty-by)*.14;place();
+    if(Math.hypot(tx-bx,ty-by)<6||C.t>80){C.phase='open';C.t=0;C.from.classList.add('opening')}
+    return EMOTES.run.fn(C.t)}
+  if(C.phase==='open'){ // slide the vinyl out of the sleeve and lift it
+    const s=centerOf(C.from);
+    if(C.t===16){C.from.classList.add('taken');disc.style.display='block';say('Got it!')}
+    if(C.t>=16){const p=Math.min(1,(C.t-16)/18),h=hands();putDisc(s.x+(h.x-s.x)*p,s.y+(h.y-s.y)*p,s.w*.9+(84-s.w*.9)*p)}
+    if(C.t>36){C.phase='carry';C.t=0;try{C.to.scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}}
+    return C.t<16?{arms:'press',eyes:'focus',mouth:'o'}:{arms:'cheer',eyes:'happy',mouth:'grin'}}
+  if(C.phase==='carry'){ // carry it over to the turntable
+    const d=centerOf(C.to);const tx=d.x-60-d.w*.45,ty=Math.max(-40,Math.min(innerHeight-133,d.y-70));
+    bx+=(tx-bx)*.1;by+=(ty-by)*.1;place();const h=hands();putDisc(h.x,h.y,84);
+    if((Math.hypot(tx-bx,ty-by)<8&&C.t>24)||C.t>150){C.phase='place';C.t=0}
+    const up=Math.floor(C.t/5)%2;return {arms:'cheer',legs:up?'jump':'stand',y:-up*2,eyes:'happy',mouth:'grin'}}
+  // place: lower the record onto the platter, growing to platter size
+  const d=centerOf(C.to),h=hands(),p=Math.min(1,C.t/22),e=p*p*(3-2*p);
+  putDisc(h.x+(d.x-h.x)*e,h.y+(d.y-h.y)*e,84+(d.w-84)*e);
+  if(p>=1){endCarry();mode='emote';emote='cheer';ef=0;say('Now spinning!')}
+  return {arms:'thumbs',eyes:'happy',mouth:'grin'}
+}
 let mx=-1,my=-1;addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY},{passive:true});
 function gazeFor(){if(mx<0)return null;const r=B.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height*.32;const dx=mx-cx,dy=my-cy;
   return {x:dx<-40?0:dx>40?2:1,y:dy<-30?0:1,tilt:dx<-90?-1:dx>90?1:0}}
@@ -529,6 +578,7 @@ function drawBuddy(){
   else if(mode==='blast'){st=EMOTES.blast.fn(ef)}
   else if(mode==='race'){st=raceStep()}
   else if(mode==='flip'){st=flipStep()}
+  else if(mode==='carry'){st=carryStep()}
   else if(mode==='chair'){st=EMOTES.gaming.fn(ef%720)}
   else{B.style.opacity=1;const e=EMOTES[emote];st=e.fn(ef%e.len);
     if(mode==='emote'&&ef>=e.len*(emote==='land'?1:1.2)){mode='idle';emote='idle';ef=0}
