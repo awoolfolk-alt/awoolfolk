@@ -819,11 +819,14 @@ function startObservers() {
    ================================================================== */
 
 (function initSoundtrack() {
+  // The crate. "listen" is the official YouTube upload; the sleeve art is that
+  // video's thumbnail. Clean versions only: songs marked explicit are left out.
+  // To add a record, copy one { ... } line and change it.
+  const yt = id => ({ listen: "https://www.youtube.com/watch?v=" + id, cover: "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg" });
   const records = [
-    { title: "Album Title One", artist: "Artist Name", year: "2016", favorite: "Track name", note: "Write one or two sentences about when this record found you and why it stuck. Maybe the shift it got you through, or the moment it reminds you of.", cover: "", listen: "", colors: ["#e8b64a", "#b8432f"] },
-    { title: "Album Title Two", artist: "Artist Name", year: "2011", favorite: "Track name", note: "Why does this one matter to you?", cover: "", listen: "", colors: ["#5ad1ff", "#1f3466"] },
-    { title: "Album Title Three", artist: "Artist Name", year: "2020", favorite: "Track name", note: "Why does this one matter to you?", cover: "", listen: "", colors: ["#b48cff", "#2a1a52"] },
-    { title: "Album Title Four", artist: "Artist Name", year: "1998", favorite: "Track name", note: "Why does this one matter to you?", cover: "", listen: "", colors: ["#58c48a", "#123a2a"] }
+    { title: "touch myself", artist: "kwn", year: "", favorite: "", note: "", ...yt("LJG2R8vMQqY"), colors: ["#e8b64a", "#3a1f12"] },
+    { title: "Love Me", artist: "M A Z A L", year: "", favorite: "", note: "", ...yt("w99bfQqMeXU"), colors: ["#5ad1ff", "#1f3466"] },
+    { title: "Every Little Thing I Do", artist: "Soul For Real", year: "1995", favorite: "", note: "", ...yt("6ihhJCPYHuk"), colors: ["#b48cff", "#2a1a52"] }
   ];
   const $ = selector => document.querySelector("#soundtrack-page " + selector);
   const esc = text => String(text ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
