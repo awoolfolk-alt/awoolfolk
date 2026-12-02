@@ -900,8 +900,15 @@ function startObservers() {
         <span class="title">${esc(record.title)}</span><span class="by">${esc(record.artist)}${record.year ? " · " + esc(record.year) : ""}</span></button>`;
     }).join("");
   }
+  // The buddy dances only while a record is spinning AND the visitor is on
+  // the Soundtrack page. The system runs the routine; visitors don't pick moves.
+  function syncGroove() {
+    if (window.buddyGroove) window.buddyGroove({ on: playing && document.body.classList.contains("soundtrack-mode") });
+  }
+  addEventListener("portfolio-viewchange", () => requestAnimationFrame(syncGroove));
   function setPlaying(on) {
     playing = on;
+    syncGroove();
     $("#deck").classList.toggle("playing", on);
     $("#play").textContent = on ? "❚❚ Lift the Needle" : "▶ Drop the Needle";
   }

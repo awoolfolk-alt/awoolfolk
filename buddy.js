@@ -42,8 +42,8 @@ style.textContent = `.bd-disc{position:fixed;width:84px;height:84px;border-radiu
 .bd-crack{position:fixed;pointer-events:none;z-index:99}
 .bd-buddy canvas.chair{position:absolute;left:-30px;top:27px;width:173px;height:125px;image-rendering:pixelated;z-index:-1;filter:drop-shadow(0 6px 6px rgba(0,0,0,.5))}
 .bd-buddy{isolation:isolate}
-.bd-find{position:fixed;left:12px;bottom:12px;z-index:101;font:700 14px Nunito,system-ui,sans-serif;color:#07051a;background:linear-gradient(180deg,#5dffa6,#1fbf68);border:2px solid #07051a;border-radius:12px;padding:8px 12px;cursor:pointer;box-shadow:0 4px 0 #07051a}
-.bd-find:active{transform:translateY(3px);box-shadow:0 1px 0 #07051a}
+.bd-find{position:fixed;left:10px;bottom:10px;z-index:101;font:700 11px Nunito,system-ui,sans-serif;color:#07051a;background:linear-gradient(180deg,#5dffa6,#1fbf68);border:2px solid #07051a;border-radius:9px;padding:4px 8px;cursor:pointer;box-shadow:0 2px 0 #07051a;opacity:.9}
+.bd-find:hover{opacity:1}.bd-find:active{transform:translateY(2px);box-shadow:0 0 0 #07051a}
 .bd-puff{position:fixed;width:144px;height:144px;image-rendering:pixelated;pointer-events:none;z-index:102}
 
 .bd-beamfx{position:fixed;inset:0;pointer-events:none;z-index:98}
@@ -74,7 +74,7 @@ function outline(dst,x,y,scale){scale=scale||1;ssx.clearRect(0,0,40,44);ssx.draw
 function front(s,f){
   if(s.side==='lean')return sideLean(s,f);
   const c=sx;c.clearRect(0,0,40,44);
-  const ox=4,oy=2+(s.y||0);            // origin inside buffer
+  const ox=4+(s.dx||0),oy=2+(s.y||0);  // origin inside buffer (dx = dance sway)
   const L=s.legs||'stand';
   // ---- legs ----
   if(L==='sit'){R(c,ox+5,oy+30,22,5,P.pants);R(c,ox+5,oy+33,22,2,P.pantsD);R(c,ox+3,oy+33,5,3,P.boot);R(c,ox+24,oy+33,5,3,P.boot)}
@@ -91,7 +91,7 @@ function front(s,f){
   R(c,ox+14,ty,4,1,P.skinD);R(c,ox+15,ty+1,2,3,P.skinD);R(c,ox+13,ty,1,4,P.giD);R(c,ox+18,ty,1,4,P.giD); // V collar
   R(c,ox+9,ty+8,14,2,P.belt);R(c,ox+9,ty+9,14,1,P.beltD);R(c,ox+15,ty+8,2,2,P.beltD);R(c,ox+14,ty+10,1,3,P.belt);R(c,ox+17,ty+10,1,3,P.belt); // belt + knot tails
   // ---- head ----
-  const hx=ox+11+(s.tilt||0),hy=oy+7+sq+sitY;
+  const hx=ox+11+(s.tilt||0),hy=oy+7+sq+sitY+(s.nod||0); // nod = head-only dip
   R(c,hx,hy,10,10,P.skin);R(c,hx,hy+7,10,3,P.skinL);R(c,hx-1,hy+4,1,3,P.skin);R(c,hx+10,hy+4,1,3,P.skin); // ears
   // eyes
   const E=s.eyes||'open',blink=(!reduced&&E==='open'&&f%150<5);
@@ -148,6 +148,20 @@ function front(s,f){
     R(c,ox+12,ay+3+m,2,2,P.skin);R(c,ox+18,ay+3+(1-m),2,2,P.skin)}
   else if(A==='charge'){sleeve(ox+7,ay+1,3,6,1);sleeve(ox+22,ay+1,3,6);R(c,ox+9,ay+5,5,3,P.giD);R(c,ox+18,ay+5,5,3,P.gi);R(c,ox+13,ay+4,6,4,P.skin);R(c,ox+13,ay+7,6,1,P.skinD)}
   else if(A==='blastR'){sleeve(ox+6,ay+1,3,7,1);fist(ox+6,ay+8);R(c,ox+20,ay+1,10,3,P.gi);R(c,ox+20,ay+4,10,3,P.giD);R(c,ox+28,ay+1,2,6,P.wrist);R(c,ox+30,ay-1,4,9,P.skin);R(c,ox+33,ay,1,7,P.skinL)}
+  // ---- dance arms ----
+  else if(A==='pointUp'){ // disco: right hand points to the sky, left fist on the hip
+    sleeve(ox+7,ay+1,3,5,1);R(c,ox+8,ay+5,3,3,P.giD);fist(ox+10,ay+6);
+    sleeve(ox+23,ay-2,3,4);sleeve(ox+25,ay-6,3,4);sleeve(ox+27,ay-10,3,4);R(c,ox+27,ay-11,3,1,P.wrist);R(c,ox+28,ay-14,3,3,P.skin);R(c,ox+30,ay-18,1,4,P.skin)}
+  else if(A==='pointDown'){ // disco: same hand swings down and across the body
+    sleeve(ox+7,ay+1,3,5,1);R(c,ox+8,ay+5,3,3,P.giD);fist(ox+10,ay+6);
+    sleeve(ox+22,ay+1,3,5);R(c,ox+16,ay+5,7,3,P.gi);R(c,ox+13,ay+7,3,3,P.skin);R(c,ox+10,ay+9,3,1,P.skin)}
+  else if(A==='robot'){ // the robot: elbows locked at 90 degrees, one forearm up, the other down; k swaps them
+    const k=s.robot||0;
+    R(c,ox+3,ay+1,6,3,P.giD);R(c,ox+23,ay+1,6,3,P.gi);                       // upper arms straight out
+    if(k){R(c,ox+3,ay-6,3,7,P.giD);fist(ox+3,ay-9);R(c,ox+26,ay+4,3,6,P.gi);fist(ox+26,ay+10)}
+    else{R(c,ox+3,ay+4,3,6,P.giD);fist(ox+3,ay+10);R(c,ox+26,ay-6,3,7,P.gi);fist(ox+26,ay-9)}}
+  else if(A==='roof'){ // raise the roof: palms flat, pushing up
+    sleeve(ox+5,ay-6,3,8,1);sleeve(ox+24,ay-6,3,8);R(c,ox+3,ay-9,7,3,P.skin);R(c,ox+22,ay-9,7,3,P.skin);R(c,ox+3,ay-7,7,1,P.skinD);R(c,ox+22,ay-7,7,1,P.skinD)}
   else if(A==='meditate'){R(c,ox+7,ay+5,5,3,P.giD);R(c,ox+20,ay+5,5,3,P.gi);R(c,ox+12,ay+7,3,2,P.skin);R(c,ox+17,ay+7,3,2,P.skin)}
   if(s.glow){c.globalCompositeOperation='source-atop';c.globalAlpha=.22;c.fillStyle=s.glow;c.fillRect(0,0,40,30);c.globalAlpha=1;c.globalCompositeOperation='source-over'}
 }
@@ -166,8 +180,8 @@ function sideLean(s,f){
   // crossed arms (profile): forearm block across the chest
   R(c,wx+3,20,9,5,P.gi);R(c,wx+3,24,9,1,P.giD);R(c,wx+4,19,3,2,P.giD);R(c,wx+10,20,3,3,P.skin);R(c,wx+9,21,1,3,P.wrist);
   // neck + head (tilted back a touch, resting on the wall)
-  R(c,wx+3,15,4,3,P.skinD);
-  const hx=wx+1,hy=6;
+  const nd=s.nod||0;R(c,wx+3,15,4,3+Math.min(nd,1),P.skinD);
+  const hx=wx+1+(nd>=2?1:0),hy=6+nd; // nod: head drops and the chin leads forward
   R(c,hx,hy,9,10,P.skin);R(c,hx+9,hy+4,1,3,P.skin);R(c,hx+2,hy+8,7,2,P.skinL); // face + nose + jaw light
   R(c,hx+2,hy+5,2,2,P.skinD); // ear
   if(blink||E==='closed'){R(c,hx+6,hy+5,2,1,P.pupil)}else{R(c,hx+6,hy+4,2,2,P.eye);R(c,hx+7,hy+4,1,2,P.pupil);R(c,hx+6,hy+4,2,1,P.skin)} // relaxed half-lid
@@ -201,7 +215,9 @@ const EMOTES={
     return {arms:'pad',legs:'seat',eyes:'focus',mouth:'grit',glow,mash:true}}},
   bored:{len:240,name:'Bored',fn:(f)=>{const k=Math.floor(f/80)%3;return k===0?{arms:'chin',eyes:'right',mouth:'flat',q:false,dots:true}:k===1?{arms:'down',eyes:'sleepy',mouth:'flat',tap:true,y:(f%16<8?0:1)}:{arms:'cross',eyes:'left',mouth:'flat',dots:true}}},
   think:{len:140,name:'Thinking',fn:(f)=>({arms:'chin',eyes:'right',mouth:'flat',q:true})},
-  leanL:{len:240,name:'Lean on wall',fn:(f)=>({side:'lean',eyes:f%240<180?'open':'closed',note:f%240>150})},
+  leanL:{len:240,name:'Lean on wall',fn:(f)=>groove.on&&!reduced
+    ? ({side:'lean',nod:nodAt(f),eyes:Math.floor(f/(BEAT*4))%2?'closed':'open',note:f%240>150}) // music on: head nod to the beat
+    : ({side:'lean',eyes:f%240<180?'open':'closed',note:f%240>150})},
   hang:{len:120,name:'Hang from top',fn:(f)=>({arms:'hang',legs:'dangle',mouth:'grin',eyes:'happy',y:Math.round(Math.sin(f/10))})},
   held:{len:60,name:'Picked up',fn:(f)=>({arms:'flail',legs:'dangle',eyes:'wide',mouth:'o',excl:true})},
   run:{len:40,name:'Racing',fn:(f)=>{const up=Math.floor(f/5)%2;return {arms:'down',legs:up?'jump':'stand',y:-up*2,eyes:'focus',mouth:'grit',runDust:true}}},
@@ -578,6 +594,57 @@ function carryStep(){
 let mx=-1,my=-1;addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY},{passive:true});
 function gazeFor(){if(mx<0)return null;const r=B.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height*.32;const dx=mx-cx,dy=my-cy;
   return {x:dx<-40?0:dx>40?2:1,y:dy<-30?0:1,tilt:dx<-90?-1:dx>90?1:0}}
+/* ---- DANCE: only on the Soundtrack page while a record is spinning ----
+   The page calls window.buddyGroove({ on: true/false }); visitors don't control it.
+   While "on", a free-standing buddy runs a 6-move routine and loops it.
+   Each move lasts 8 beats; a little hop links one move to the next.
+   The first loop goes in order so the routine reads clearly. After that he
+   freestyles: a new random order every loop (never the same move twice in a row).
+   On a wall he doesn't dance: he leans and nods his head to the beat.
+   Why a fixed tempo: the song plays inside YouTube's player, and the page
+   can't hear it, so the buddy keeps a steady ~100 BPM groove instead. */
+const BEAT=36, MOVE_LEN=BEAT*8, HOP=18;
+// A real nod: the head drops fast on the beat, then eases back up.
+// Returns 0..3 pixels of drop for frame f.
+function nodAt(f){const p=(f%BEAT)/BEAT;return p<.12?Math.round(3*p/.12):p<.5?Math.round(3*(1-(p-.12)/.38)):0}
+const MOVES=[
+  {name:'Two-Step',fn:f=>{const b=Math.floor(f/BEAT)%2,p=(f%BEAT)/BEAT;
+    return {arms:'down',legs:p<.2?'squash':'stand',dx:b?2:-2,tilt:b?1:-1,eyes:'happy',mouth:'smile'}}},
+  {name:'Cool Nod',fn:f=>{const p=(f%BEAT)/BEAT,b=Math.floor(f/BEAT)%4;
+    return {arms:'cross',eyes:b===3?'happy':'closed',mouth:'grin',y:p<.35?1:0,tilt:p<.35?1:0,dx:b===3?1:0}}},
+  {name:'Raise the Roof',fn:f=>{const h=Math.floor(f/(BEAT/2))%2;
+    return {arms:h?'roof':'press',legs:h?'stand':'squash',y:h?-2:0,eyes:'happy',mouth:'laugh'}}},
+  {name:'Running Man',fn:f=>{const q=Math.floor(f/(BEAT/2))%4;
+    return {arms:q%2?'charge':'down',legs:['jump','squash','jump','stand'][q],y:q%2?0:-2,dx:q<2?-1:1,eyes:'focus',mouth:'grit'}}},
+  {name:'Disco Point',fn:f=>{const b=Math.floor(f/BEAT)%2;
+    return {arms:b?'pointDown':'pointUp',legs:(f%BEAT)<6?'squash':'stand',dx:b?-1:1,eyes:b?'happy':'wide',mouth:b?'grin':'o'}}},
+  {name:'The Robot',fn:f=>{const h=Math.floor(f/(BEAT/2))%4; // snaps on every half beat, frozen in between (no bounce)
+    return {arms:'robot',robot:h%2,tilt:[-1,0,1,0][h],dx:h<2?0:1,eyes:'focus',mouth:'flat',legs:'stand'}}}
+];
+const groove={on:false,shuffle:false};
+let dance=null;
+function newOrder(last){
+  const o=MOVES.map((_,i)=>i);if(!groove.shuffle)return o;
+  for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}
+  if(o[0]===last){const k=1+Math.floor(Math.random()*(o.length-1));[o[0],o[k]]=[o[k],o[0]]}
+  return o}
+// Picked up mid-routine? He resumes the same move (with a hop) instead of starting over.
+function startDance(){if(dance){dance.hop=HOP}else{dance={order:newOrder(-1),i:0,f:0,hop:HOP}}mode='dance';emote='idle';ef=0;say(MOVES[dance.order[dance.i]].name+'!')}
+// Only undo the dance's mirror flip if he was dancing (a right-wall lean is mirrored on purpose).
+function stopDance(){if(mode==='dance'){mode='idle';emote='idle';ef=0;B.querySelector('canvas.me').style.transform=''}dance=null}
+function danceStep(){
+  const D=dance;
+  if(D.hop>0){const h=HOP-D.hop;D.hop--;return {arms:'down',legs:h<7?'squash':'jump',y:h<7?0:-3,eyes:'happy',mouth:'grin'}}
+  const st=MOVES[D.order[D.i]].fn(D.f);D.f++;
+  if(D.f>=MOVE_LEN){
+    const last=D.order[D.i];D.f=0;D.i++;
+    if(D.i>=D.order.length){D.i=0;groove.shuffle=true;D.order=newOrder(last)}   // full cycle done: freestyle from now on
+    D.hop=HOP;say(MOVES[D.order[D.i]].name+'!')}
+  return st}
+window.buddyGroove=opts=>{
+  if(opts&&'on' in opts&&Boolean(opts.on)!==groove.on){groove.on=Boolean(opts.on);if(!groove.on)stopDance()}
+  return {on:groove.on,move:dance?MOVES[dance.order[dance.i]].name:null,order:(dance?dance.order:MOVES.map((_,i)=>i)).map(i=>MOVES[i].name),mode}};
+window.buddyGroove.moves=MOVES.map(m=>m.name);
 function drawBuddy(){
   if(frame%30===0){placeFindBtn();const r=B.getBoundingClientRect();if(mode!=='held'&&(r.right<40||r.left>innerWidth-40||r.bottom<40||r.top>innerHeight-40))place()}
   // the 5-minute idle clock runs only while he is free-standing and nobody is touching him
@@ -588,6 +655,8 @@ function drawBuddy(){
   const pv=chairPop>0?(chairPop<1?Math.sin(chairPop*Math.PI/2)*1.08:1):chairPop<0?1+chairPop:0;
   drawChair(cctx,frame,pv);
   if(mode==='chair'&&chairPop<.9){bctx.clearRect(0,0,40,44);const st0={arms:'down',legs:'jump',eyes:'happy',mouth:'grin',y:-Math.round(Math.sin(chairPop*Math.PI)*6)};front(st0,frame);outline(bctx,0,0,1);return}
+  // music on + standing free = dance (waits for a landing to finish first)
+  if(groove.on&&!reduced&&(mode==='idle'||(mode==='emote'&&emote==='land'&&ef>28)))startDance();
   bctx.clearRect(0,0,40,44);let st;
   if(mode==='entrance'||mode==='waiting'){st={arms:'press',mouth:'grin',eyes:'open'}}
   else if(mode==='charge'){B.style.opacity=1;chargeF++;st=EMOTES.charge.fn(Math.min(chargeF,71));meter.firstChild.style.width=Math.min(100,chargeF/72*100)+'%';if(chargeF>=72)fire()}
@@ -595,6 +664,7 @@ function drawBuddy(){
   else if(mode==='race'){st=raceStep()}
   else if(mode==='flip'){st=flipStep()}
   else if(mode==='carry'){st=carryStep()}
+  else if(mode==='dance'&&dance){st=danceStep();B.querySelector('canvas.me').style.transform=st.mirror?'scaleX(-1)':''}
   else if(mode==='chair'){st=EMOTES.gaming.fn(ef%720)}
   else{B.style.opacity=1;const e=EMOTES[emote];st=e.fn(ef%e.len);
     if(mode==='emote'&&ef>=e.len*(emote==='land'?1:1.2)){mode='idle';emote='idle';ef=0}
